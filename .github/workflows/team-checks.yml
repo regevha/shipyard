@@ -75,5 +75,7 @@ jobs:
           persist-credentials: false
       - name: Self-test the lead lock (offline)
         run: python3 scripts/team/lead_lock.py --self-test
+      - name: Self-test the team status (offline)
+        run: python3 scripts/team/team_status.py --self-test
       - name: Check the four hooks are in .claude/settings.json
         run: python3 scripts/team/lead_lock.py check-settings .claude/settings.json
