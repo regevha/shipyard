@@ -199,6 +199,25 @@ def describe(lock: dict) -> str:
             f"working on: {lock.get('purpose', '?')}; since {lock.get('acquired', '?')}.")
 
 
+def _status(**fields: object) -> None:
+    """Write the team-status record. Never raises: the status must not block or fail the lock."""
+    try:
+        import team_status
+        team_status.LL = sys.modules[__name__]  # this module, even when it runs as __main__
+        team_status.update_quiet(**fields)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _status_heartbeat() -> None:
+    try:
+        import team_status
+        team_status.LL = sys.modules[__name__]
+        team_status.heartbeat_quiet()
+    except Exception:  # noqa: BLE001
+        pass
+
+
 # ---- commands -------------------------------------------------------------
 
 def cmd_status() -> int:
@@ -241,6 +260,7 @@ def cmd_acquire(purpose: str, force: bool) -> int:
         return 1
     (state_dir() / f"last-heartbeat-{me}").write_text(stamp)
     print(f"Lead lock acquired by {me}: {purpose}")
+    _status(state="working", lock=f"held since {acquired}", task=purpose)
     return 0
 
 
@@ -253,6 +273,7 @@ def cmd_release(session: str | None = None) -> int:
         return 0
     save(issue, {})
     print("Lead lock released.")
+    _status(state="idle", lock="free", task="", branch="", agents=[], prs=[], needs=[])
     return 0
 
 
@@ -273,7 +294,12 @@ def cmd_heartbeat(throttled: bool, session: str | None = None) -> int:
     if issue and lock.get("session") == me:
         lock["heartbeat"] = now().isoformat()
         save(issue, lock)
-    marker.write_text(now().isoformat())
+        held = True
+    else:
+        held = False
+    marker.write_text(now().isoformat())  # before the status write: a slow GitHub must not retry every call
+    if held:
+        _status_heartbeat()
     return 0
 
 
@@ -427,6 +453,7 @@ class _FakeGitHub:
         self.body = render(lock or {})
         self.on_patch = None  # called after each write, to simulate another session writing next
         self.down = False
+        self.status: list = []  # what the lock code asked team_status to write
 
     def __call__(self, path: str, *args: str, body: dict | None = None) -> object:
         if self.down:
@@ -455,7 +482,7 @@ def enforcement_tests(check) -> None:
     import tempfile
 
     g = globals()
-    names = ("gh", "repo", "state_dir", "read_hook_input", "time")
+    names = ("gh", "repo", "state_dir", "read_hook_input", "time", "_status", "_status_heartbeat")
 
     @contextlib.contextmanager
     def world(fake: _FakeGitHub, hook_input: dict | None = None, session: str | None = None):
@@ -464,6 +491,9 @@ def enforcement_tests(check) -> None:
         tmp = Path(tempfile.mkdtemp(prefix="lead-lock-test-"))
         g["gh"], g["repo"], g["state_dir"] = fake, (lambda: "o/r"), (lambda: tmp)
         g["read_hook_input"] = lambda: hook_input or {}
+        # team_status has its own fake GitHub in its self-test; here only record what was asked of it
+        g["_status"] = lambda **kw: fake.status.append(("set", kw))
+        g["_status_heartbeat"] = lambda: fake.status.append(("hb", {}))
 
         class _NoSleep:
             sleep = staticmethod(lambda _s: None)
@@ -550,6 +580,27 @@ def enforcement_tests(check) -> None:
         with world(fake):
             os.environ["LEAD_SESSION_ID"] = "A"
             check(run(cmd_acquire, "x", False)[0] == 0 and fake.lock()["session"] == "A", "acquire: stale lock is taken")
+        # team status is written with the lock: working at acquire, idle at release, heartbeat only for the holder
+        fake = _FakeGitHub({})
+        with world(fake):
+            os.environ["LEAD_SESSION_ID"] = "A"
+            run(cmd_acquire, "status test", False)
+            check(fake.status and fake.status[-1][0] == "set" and fake.status[-1][1].get("state") == "working"
+                  and fake.status[-1][1].get("task") == "status test", "status: acquire writes working and the purpose")
+            n = len(fake.status)
+            os.environ["LEAD_SESSION_ID"] = "B"
+            run(cmd_acquire, "refused", False)
+            check(len(fake.status) == n, "status: a refused acquire writes no status")
+            run(cmd_heartbeat, False)
+            check(len(fake.status) == n, "status: heartbeat by a non-holder stamps nothing")
+            os.environ["LEAD_SESSION_ID"] = "A"
+            run(cmd_heartbeat, False)
+            check(fake.status[-1] == ("hb", {}), "status: heartbeat by the holder stamps the status")
+            run(cmd_release)
+            check(fake.status[-1][1].get("state") == "idle", "status: release writes idle")
+            n = len(fake.status)
+            run(cmd_release)
+            check(len(fake.status) == n, "status: a release by a non-holder writes nothing")
     finally:
         os.environ.pop("LEAD_SESSION_ID", None)
 

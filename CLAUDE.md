@@ -16,6 +16,9 @@ This file is the short core that every agent loads. Longer rules live in `docs/t
 - One lead session per repo. Hooks (`.claude/settings.json`, `scripts/team/lead_lock.py`; details in `docs/team/lead.md`) block pushing and PR creation or merging without the lock; the rule against editing without it is on you. The session-start hook says who holds the lock.
 - Any change to the repo is made by the session holding the lock (directly or through agents). Take it first: `python3 scripts/team/lead_lock.py acquire --purpose "..."`. Without it, only answer and investigate; never work around the push/merge block.
 
+## Team status (lead only)
+- The owner reads the open issue labelled `team-status` ("Team status (do not close)") to see whether the team is working and on what. The lead keeps it current with `python3 scripts/team/team_status.py set ...` (REST only; never `gh issue edit`; events in `docs/team/lead.md`). Public repo: task IDs and short descriptions only, nothing from live-runs or vendor data.
+
 ## Team
 - `product-manager`: product brief and acceptance criteria (`docs/PRODUCT.md`); new apps and user-facing features only
 - `architect`: spec, stack, task list (`docs/PLAN.md`, `docs/tasks/Tnn.yml`), API contract (`docs/API.md`)
