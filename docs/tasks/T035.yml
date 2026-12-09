@@ -1,0 +1,23 @@
+id: T035
+title: Add team_status.py and its SYNC_FILES line (rollout step 1 of the core's T212)
+owner: devops
+branch: T035-team-status-script
+mode: direct
+ui: false
+wave: 2
+depends_on: []
+migration: false
+acceptance: []
+issue: 195
+read_first:
+  - docs/team/SYNC_FILES
+  - docs/team/lead.md
+files_touched:
+  - scripts/team/team_status.py
+  - docs/team/SYNC_FILES
+summary: >
+  The core (regevha/agents-team-v1, PR #157, task T212) added a live team status record. Rollout order in
+  a target repo: sync-scope reads SYNC_FILES from the base branch, so a normal task PR first adds
+  scripts/team/team_status.py (byte-identical to the core at 02f98da) and its line in docs/team/SYNC_FILES;
+  then T036 is the team-sync PR with lead_lock.py, team-checks.yml, CLAUDE.md and lead.md. Done without the
+  lead lock on the owner's explicit instruction.
