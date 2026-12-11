@@ -66,13 +66,14 @@ Shipyard defines areas, so the lead runs one `area-owner` subagent per area (`do
 | `artifact-store` | `services/artifact-store/**` | `services/artifact-store/README.md` | same as `pipeline-runner` |
 | `release-service` | `services/release-service/**` | `services/release-service/README.md` | same as `pipeline-runner` |
 | `dashboard` | `services/dashboard/**` (`app/` and `tests/`: `backend-dev`; `static/`: `frontend-dev`) | `services/dashboard/README.md` | `backend-dev`, `frontend-dev` |
-| `platform` | `shared/**`, `scripts/dev/**`, `stack-tests/**`, `e2e/**` (when it exists), `.github/workflows/ci.yml`, the Shipyard-only CI scripts (`scripts/ci/check_contracts.py`, `scripts/ci/check_shared_copy.py`, `scripts/ci/fixtures/**`, `scripts/ci/requirements-contracts.txt`, `scripts/team/check_brief_quotes.py`), and the queue, auth, compose and Docker files when they are created | `docs/PLATFORM.md` (created by the first platform task) | `devops`; `tester` for `stack-tests/`; `e2e-tester` for `e2e/` |
+| `platform` | `shared/**`, `scripts/dev/**`, `stack-tests/**`, `e2e/**` (when it exists), `.github/workflows/ci.yml`, `.gitignore`, the Shipyard-only CI scripts (`scripts/ci/check_contracts.py`, `scripts/ci/check_shared_copy.py`, `scripts/ci/fixtures/**`, `scripts/ci/requirements-contracts.txt`, `scripts/team/check_brief_quotes.py`), and the queue, auth, compose and Docker files when they are created | `docs/PLATFORM.md` (created by the first platform task) | `devops`; `tester` for `stack-tests/`; `e2e-tester` for `e2e/` |
 
 Not in any area:
 - `contracts/**`: owned by `architect`, changed only through the lead, frozen during a sub-wave (see "Layout map"). An area owner reads the contracts and raises a change as a `[needs-decision]` request.
-- `docs/PLAN.md`, `docs/STATUS.md`, `docs/BRIEF.md`, `docs/OPEN_QUESTIONS.md`, `docs/DEMO.md`, `docs/team/environment.md` and `docs/team/shipyard-overrides.md`: the lead, `architect` and `project-manager`.
-- The files synced from the core (`docs/team/SYNC_FILES` lists them: `CLAUDE.md`, `docs/team/lead.md`, `.claude/agents/`, `.github/` templates and the two team workflows, `scripts/ci/check_task_scope.py` and the other synced scripts, `scripts/team/lead_lock.py`, `scripts/team/team_status.py`): changed only by a `team-sync-` PR, never by an area.
-- `docs/tasks/Tnn.yml`: written by `architect`, or by the area owner for a task whose `files_touched` lie entirely inside its area; `docs/tasks/Tnn.md`: written by the build agent that did the task.
+- `docs/PLAN.md`, `docs/STATUS.md`, `docs/BRIEF.md`, `docs/OPEN_QUESTIONS.md`, `docs/DEMO.md`, the root `README.md`, `docs/team/environment.md` and `docs/team/shipyard-overrides.md`: the lead, `architect` and `project-manager`.
+- Per-repo team configuration: `.claude/settings.json` (hooks and permissions) and `docs/team/branch_exemptions`: the lead only, by a normal task PR.
+- The files synced from the core (`docs/team/SYNC_FILES` lists them: `CLAUDE.md`, `docs/team/lead.md`, `.claude/agents/`, `.github/` templates and the two team workflows, `scripts/ci/check_task_scope.py` and the other synced scripts, `scripts/team/lead_lock.py`, `scripts/team/team_status.py`, `docs/tasks/README.md`): changed only by a `team-sync-` PR, never by an area.
+- Task files: `docs/tasks/Tnn.yml` is written by `architect`, or by the area owner for a task whose `files_touched` lie entirely inside its area; `docs/tasks/Tnn.md` is written by the build agent that did the task.
 
 Rules for areas:
 - Shared files belong to `platform`. A task of another area that needs a change there raises it as a `[task]` request, which the lead turns into an issue.
