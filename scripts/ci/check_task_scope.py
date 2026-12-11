@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Fail if a task branch changes files outside its task spec.
 
-The branch name must start with a task ID (e.g. T07-backend-jobs). The spec is
+The branch name must start with a task ID (e.g. T07-backend-jobs or SL-16-worker-id). The spec is
 docs/tasks/<ID>.yml. Allowed: files matching `files_touched` (globs allowed),
 plus docs/tasks/<ID>.md (the hand-off note). Branches that are not task
 branches must start with one of HOUSEKEEPING_PREFIXES (lead and team housekeeping)
-immediately followed by a task ID (e.g. spec-T200-foo, team-sync-T210-x); every
+immediately followed by a task ID (e.g. spec-T200-foo, team-sync-SL-210-x); every
 branch name carries a task ID, any other name fails (see classify_branch).
 The spec is read from the BASE ref (not the PR checkout), so a branch cannot widen
 its own files_touched. The diff is split on NUL with --no-renames, so a rename
@@ -25,8 +25,12 @@ import sys
 import yaml
 
 
+# A task ID is 1-3 capital letters, an optional "-", then digits: T07 (this repo), SL-16 (ServiceLedger).
+# Lowercase and bare digits are rejected.
+TASK_ID = r"[A-Z]{1,3}-?\d+"
+
 # Housekeeping prefixes (checked longest first); each must be followed by a task ID
-# (T + digits) and then "-", "_" or the end of the name. No file-scope check for these.
+# and then "-", "_" or the end of the name. No file-scope check for these.
 HOUSEKEEPING_PREFIXES = ("team-sync-", "closeout-", "process-", "spec-", "team-", "docs-")
 
 
@@ -53,14 +57,14 @@ def load_exemptions(base: str) -> list[str]:
 
 def classify_branch(name: str, exempt: tuple[str, ...] | list[str] = ()) -> tuple[str, str | None]:
     """Return ("task", ID), ("housekeeping", ID), ("exempt", None) or ("invalid", None)."""
-    m = re.match(r"^(T\d+)[-_]", name)
+    m = re.match(rf"^({TASK_ID})[-_]", name)
     if m:
         return "task", m.group(1)
     if any(name.startswith(p) for p in exempt):
         return "exempt", None
     for prefix in sorted(HOUSEKEEPING_PREFIXES, key=len, reverse=True):
         if name.startswith(prefix):
-            m = re.match(r"(T\d+)(?:[-_]|$)", name[len(prefix):])
+            m = re.match(rf"({TASK_ID})(?:[-_]|$)", name[len(prefix):])
             if m:
                 return "housekeeping", m.group(1)
     return "invalid", None
@@ -141,8 +145,12 @@ def exemption_repo_test() -> None:
             # the whole script, as CI runs it: exempt branch passes, any other name fails
             script = os.path.join(here, os.path.abspath(__file__)) if not os.path.isabs(__file__) else __file__
             for branch, want in (("dependabot/x", 0), ("feature-x", 1)):
-                rc = subprocess.run([sys.executable, script, branch, "main"], cwd=d, capture_output=True).returncode
+                proc = subprocess.run([sys.executable, script, branch, "main"], cwd=d, capture_output=True, text=True)
+                rc = proc.returncode
                 check(rc == want, f"script exit code for {branch}: got {rc}, want {want}")
+                check("Traceback" not in proc.stderr, f"script crashed on {branch}: {proc.stderr[-200:]}")
+                if want:
+                    check("carries no task ID" in proc.stdout, f"invalid branch {branch} needs the normal message")
         finally:
             os.chdir(here)
 
@@ -166,7 +174,15 @@ def self_test() -> int:
         check(classify_branch(good)[0] == "housekeeping", f"branch ok: {good}")
     check(classify_branch("spec-T200-foo") == ("housekeeping", "T200"), "housekeeping id")
     check(classify_branch("T07-backend") == ("task", "T07"), "task branch")
-    for bad in ("feature-x", "spec-foo", "team-sync-x", "dependabot/x", "t07-x", "T07", "feature/T7-x", "scratch"):
+    # SL-nn IDs (ServiceLedger) work the same way; the ID stops at the first non-digit
+    check(classify_branch("SL-16-worker-id") == ("task", "SL-16"), "SL task branch")
+    check(classify_branch("SL16_x") == ("task", "SL16"), "SL ID without dash")
+    check(classify_branch("SL-16-18-x") == ("task", "SL-16"), "digits then dash end the ID")
+    check(classify_branch("team-SL-16-x") == ("housekeeping", "SL-16"), "SL housekeeping branch")
+    check(classify_branch("team-sync-SL-5") == ("housekeeping", "SL-5"), "SL housekeeping branch, ID at the end")
+    check(classify_branch("team-sync-T434-x") == ("housekeeping", "T434"), "T housekeeping branch still works")
+    for bad in ("feature-x", "spec-foo", "team-sync-x", "dependabot/x", "t07-x", "T07", "feature/T7-x", "scratch",
+                "sl-16-x", "SL-x", "SL-", "SLAB-16-x", "SL-16", "team-sl-16", "spec-SL-x", "-16-x"):
         check(classify_branch(bad) == ("invalid", None), f"branch rejected: {bad}")
     check(parse_exemptions("# c\n\n  dependabot/  # bots\n   \nlegacy-\n") == ["dependabot/", "legacy-"], "exemptions parse, blanks ignored")
     check(parse_exemptions("") == [] and parse_exemptions("\n  \n# only comment\n") == [], "empty list stays empty")
@@ -201,10 +217,10 @@ def main() -> int:
         print(f"Branch '{branch}' is a housekeeping branch for {task}; no task scope to check.")
         return 0
     if kind == "invalid":
-        print(f"FAIL: branch '{branch}' carries no task ID. Accepted forms:")
-        print("  task branch:        T<nn>-<name>  (e.g. T07-backend-jobs)")
-        print(f"  housekeeping branch: <prefix>T<nn>[-<name>] with prefix one of {', '.join(HOUSEKEEPING_PREFIXES)}")
-        print("  (e.g. spec-T200-task-manager-specs). Rename the branch.")
+        print(f"FAIL: branch '{branch}' carries no task ID (1-3 capital letters, optional dash, digits). Accepted forms:")
+        print("  task branch:        <ID>-<name>  (e.g. T07-backend-jobs, SL-16-worker-id)")
+        print(f"  housekeeping branch: <prefix><ID>[-<name>] with prefix one of {', '.join(HOUSEKEEPING_PREFIXES)}")
+        print("  (e.g. spec-T200-task-manager-specs, team-sync-SL-16-x). Rename the branch.")
         return 1
     spec_path = f"docs/tasks/{task}.yml"
     try:
