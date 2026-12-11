@@ -95,15 +95,187 @@ when the previous one is merged:
   connections and never answers (stopped with SIGSTOP) while the three senders are under load; `docs/DEMO.md`
   known limitations updated. Last, because it tests T030-T033.
 
-**Wave 3: hardening (outline only; scope decided by the project owner on 2026-11-27, Q-43, #177, which refines
-Q-27).** First a real event queue replacing the HTTP event calls (the contracts keep the event payloads), retries
-(including the upload retries and cleanup left open by #120 and Q-37) and persistence (a real database with
-versioned migrations, Q-03); then end-to-end browser tests (e2e-tester). Also in wave 3: login (what it covers,
-people, services (Q-09) or both, is settled when wave 3 is planned), request size limits (#163, Q-39) and a second
-look at dashboard buttons (Q-32). With the queue, pipeline-runner's simulated steps and its upload move off the
-request-handler thread pool (the project owner, 2026-11-27, Q-42 follow-up; until then they can delay other
-requests to the runner under load). Not in wave 3: the React dashboard (a later wave). No task specs until wave 3 is
-planned.
+**Wave 3: hardening (scope decided by the project owner on 2026-11-27, Q-43, #177, which refines Q-27; split into
+sub-waves 3a-3e by T040 following the project owner's decisions of 2026-12-11).** Scope as decided: a real event
+queue replacing the HTTP event calls (the contracts keep the event payloads), retries (including the upload retries
+and cleanup left open by #120 and Q-37), persistence (a real database with versioned migrations, Q-03), login (what
+it covers is settled per Q-09 and Q-43, see 3d), request size limits (#163, Q-39), a second look at dashboard
+buttons (Q-32), then end-to-end browser tests (e2e-tester). With the queue, pipeline-runner's simulated steps and its
+upload move off the request-handler thread pool (the project owner, 2026-11-27, Q-42 follow-up; until then they can
+delay other requests to the runner under load). Not in wave 3: the React dashboard (a later wave). This section
+lists no task specs; each sub-wave's tasks are written only after its gate below.
+
+Rules for all of wave 3. The order, area owners as subagents of the one lead, the cap of 3, a contract freeze, a
+reviewer pass on contracts and the project owner's approval per sub-wave, one migration task per sub-wave and the
+two-fix-round rule are the project owner's decisions of 2026-12-11; the step order inside the gate and the
+Questions rule are the architect's reading (T040), not the owner's words:
+- **Order:** 3a, 3b, 3c, 3d, 3e. A sub-wave starts only when every task of the previous one is merged and its exit
+  criteria were run (or listed as `unverified` with the reason).
+- **Areas:** the work is carried by the areas of `docs/team/environment.md` § "Areas (wave 3, T039)":
+  `pipeline-runner`, `artifact-store`, `release-service`, `dashboard` and `platform`. Area owners run as subagents
+  of the one lead session; the lead keeps the only lead lock, the contracts, the merge order and the gates. A task
+  that touches two areas is cross-area: `architect` writes its spec and the lead orders it (environment.md § "Rules
+  for areas").
+- **Cap:** at most 3 build agents at once for all of wave 3 (area owners do not count). Tasks that run at the same
+  time have disjoint `files_touched`.
+- **Migrations:** at most one migration task (`migration: true`) per sub-wave.
+- **Gate before any build task of a sub-wave, in this order:** (1) `architect` proposes the sub-wave's contract
+  changes (the files under `contracts/` and what each consumer must change) and its task list; (2) the contract
+  changes are made through the lead in one contract task; (3) `reviewer` passes the contract changes (a sub-wave
+  with no contract change still gets a reviewer pass that confirms none is needed); (4) the project owner approves
+  the sub-wave on its issue. Only then do area owners (or `architect`, for cross-area tasks) write the task specs
+  and build tasks start.
+- **Freeze:** each sub-wave has its own freeze. `contracts/**` is frozen from the project owner's approval in step
+  (4) until the sub-wave's last task is merged, except for a Blocking defect through the lead. Between sub-waves
+  only the next sub-wave's contract task changes `contracts/**`.
+- **Fix rounds:** the two-fix-round rule of `docs/team/shipyard-overrides.md` stays for every review, contract
+  reviews included: after two fix rounds with Blocking items open, the lead stops that task and reports to the
+  project owner.
+- **Questions:** anything that needs the project owner's answer is marked `open, see needs-decision` below; the
+  lead files it as a `needs-decision` issue and the sub-wave's gate does not pass while one of its items is open.
+
+#### Sub-wave 3a: persistence (each service its own database and migrations)
+
+- **Scope:** each of the four services gets its own real database (no shared database; environment.md § "Proposed
+  by the lead") with versioned, reversible migrations in `services/<s>/db/`, replacing SQLite and the startup
+  `metadata.create_all`. Data survives a service restart. Data access stays behind `app/repos/` (Q-03 user decision,
+  #25), so the swap is a URL, a driver and fixes inside `app/repos/`. The migration-heads check
+  (`scripts/ci/check_alembic_heads.py`) applies again. `scripts/dev/start-stack.sh` no longer wipes data that a
+  migration now owns (how the slot is reset for tests is part of the 3a proposal). Which database replaces SQLite,
+  and its migration tool (Alembic is only the working assumption in environment.md): open, see needs-decision.
+  Whether a database server may run in Docker or compose locally and in CI (environment.md allows them only if the user wants
+  them): open, see needs-decision. The 3a proposal itself is a separate task (issue 210).
+- **Contract changes and consumers:** none expected under `contracts/**`; storage is internal to each service, and
+  `services/<s>/DATA_MODEL.md` is documentation, not a contract. The 3a reviewer pass confirms that no contract text
+  depends on SQLite or on data being lost at restart. Consumers touched: none through contracts; internally all four
+  services' `app/repos/`, plus `scripts/dev/**`, `.github/workflows/ci.yml` and `stack-tests/` (`platform`).
+- **Migration cap:** all four services need their first migration in 3a, but a sub-wave allows one migration task.
+  Whether that is one cross-area migration task covering the four `services/<s>/db/` folders (spec by `architect`),
+  or 3a is run in steps with one migration task each: open, see needs-decision.
+- **Freeze point:** from the project owner's approval of the 3a proposal (issue 210) until the last 3a task is
+  merged.
+- **Gate:** the 3a proposal, a reviewer pass confirming the contracts need no change (or reviewing the change if
+  one is found), and the project owner's approval, before any 3a build task starts.
+- **Exit criteria:** every service's CI job passes with its migrations applied to an empty database;
+  upgrade-then-downgrade-then-upgrade runs clean for each service; the migration-heads check is green; the
+  existing `stack-tests/` pass against the new databases; a stack test stops and restarts each service and reads the
+  data written before the restart; no SQLite-only code remains outside the database branch of `engine.py` (or the
+  branch is gone).
+- **Areas:** `pipeline-runner`, `artifact-store`, `release-service`, `dashboard` (`db-engineer` for `db/` and
+  migrations, `backend-dev` for `app/repos/`), `platform` (`devops` for scripts, CI and any compose file; `tester`
+  for `stack-tests/`).
+
+#### Sub-wave 3b: event queue (replacing the HTTP event calls behind the existing contracts)
+
+- **Scope:** pipeline-runner (`build.started`, `build.finished`), artifact-store (`artifact.uploaded`) and
+  release-service (`release.requested`, `release.decided`) publish their events to a queue instead of calling the
+  dashboard's `POST /events`; the dashboard consumes them. The event payloads of `contracts/events.yml` stay as they
+  are (envelope, five event types, `event_id`, `occurred_at` ordering). With the queue, pipeline-runner's simulated
+  steps and its upload move off the request-handler thread pool (Q-42 follow-up), so `GET /runs/{build_id}` and
+  `POST /runs` stay responsive while runs execute. Which queue technology: open, see needs-decision. Q-11 (event
+  delivery semantics) is still an assumed default pending the user (at-least-once with `event_id` dedupe, ordering
+  by `occurred_at`); confirming it for the queue: open, see needs-decision. Whether `POST /events` stays as an HTTP
+  intake next to the queue or is removed (a contract break): open, see needs-decision.
+- **Contract changes and consumers:** `contracts/events.yml` top-level `description` and the `event_id` and
+  `occurred_at` descriptions (they say the events are POSTed to the dashboard; the payload schemas do not change);
+  `contracts/api-dashboard.yml` `info.description` (the who-calls-whom table rows for the five events, and § "Event
+  delivery") and `POST /events` if it is kept or removed; the `info.description` of
+  `contracts/api-pipeline-runner.yml`, `contracts/api-artifact-store.yml` and `contracts/api-release-service.yml`
+  (each says the service POSTs to the dashboard). Consumers: the three senders and the dashboard (event intake);
+  `stack-tests/` (the T034 tests of a hanging dashboard); not the dashboard's `static/`, which reads only the GET
+  endpoints.
+- **Migration cap:** at most one migration task; if the proposal needs tables in more than one service (for example
+  an outbox in each sender), the same question as in 3a applies.
+- **Freeze point:** from the project owner's approval of the 3b contract changes until the last 3b task is merged.
+- **Gate:** contract changes through the lead, reviewer pass on them, the project owner's approval, before any 3b
+  build task starts.
+- **Exit criteria:** no service delivers an event by an HTTP call to the dashboard (a test per sender); every event
+  on the queue validates against `contracts/events.yml` (stack test); events published while the dashboard is
+  stopped appear on the dashboard after it restarts, each once; the runner answers `GET /runs/{build_id}` within
+  the bound proposed in 3b while runs execute under load (stack test); all earlier `stack-tests/` still pass or are
+  replaced by named equivalents.
+- **Areas:** `platform` (queue setup, a shared publish/consume module under `shared/` with its verbatim copies as one
+  `platform` task, scripts, CI), `pipeline-runner`, `artifact-store`, `release-service` (senders; the runner's
+  worker), `dashboard` (consumer).
+
+#### Sub-wave 3c: retries and idempotency on the queue consumers (with the upload retries and cleanup of #120, Q-37)
+
+- **Scope:** queue consumers retry with bounded backoff, are idempotent (a redelivered message changes nothing),
+  and a message that keeps failing ends somewhere visible without blocking the others (limits and where it ends are
+  proposed in the 3c contract change and approved at the gate). The runner's fake upload to artifact-store gets
+  retries (#120 ruled out retries for wave 2 only; Q-37 left retries and cleanup to wave 3). How a failed build's stored
+  artifact is cleaned up or prevented, among the Q-37 options (b) a delete endpoint or contract change, (c) the
+  dashboard hides artifacts of failed builds, or an upload made idempotent per `build_id`: open, see needs-decision.
+- **Contract changes and consumers:** `contracts/api-pipeline-runner.yml` (the upload paragraph: one attempt, no
+  retry, and the timeout-after-save consequence); `contracts/api-dashboard.yml` (the
+  pipeline-runner to artifact-store row of the who-calls-whom table; the artifact views if failed builds' artifacts
+  are hidden); `contracts/events.yml` (`FailureReason` and `BuildFinishedData` descriptions that say no retries);
+  `contracts/api-artifact-store.yml` (`POST /artifacts/{name}` if a repeated upload for one `build_id` gets a defined
+  answer, or a delete endpoint is added); `contracts/errors.yml` if a new error code is needed. Consumers:
+  pipeline-runner (caller), artifact-store, the dashboard (consumer and artifact views, and `static/` if what it shows
+  changes), `stack-tests/`.
+- **Migration cap:** at most one migration task (for example a processed-message table or an upload key).
+- **Freeze point:** from the project owner's approval of the 3c contract changes until the last 3c task is merged.
+- **Gate:** contract changes through the lead, reviewer pass on them, the project owner's approval, before any 3c
+  build task starts.
+- **Exit criteria:** stack tests show: an upload whose first attempt fails and a later one succeeds gives a passed
+  build with exactly one stored version; a timeout after the store saved the bytes leaves the state the chosen Q-37
+  option defines; a consumer stopped mid-message gets it again and the dashboard shows the event once; a message that
+  always fails ends where 3c defined and later messages are still processed.
+- **Areas:** `pipeline-runner`, `artifact-store`, `dashboard`, `platform` (shared consumer code and its copies,
+  `stack-tests/`).
+
+#### Sub-wave 3d: auth between services, plus dashboard decide and promote buttons (revisits Q-32)
+
+- **Scope:** login, request size limits (#163, Q-39: the project owner tied them to login) and the dashboard's
+  approve, reject and promote buttons. What login covers (people using release-service and the dashboard, the
+  services and queue clients calling each other (Q-09), or both; Q-43 left it for wave 3 planning): open, see
+  needs-decision. The mechanism (Q-09 options: a shared token per service, mTLS, or another) is proposed in the 3d
+  contract change after the scope is answered. If people log in, whether `decided_by` and `requested_by` come from
+  the login instead of a free string (this changes the user decisions Q-10, #30 and Q-30, #87): open, see
+  needs-decision. How the buttons reach release-service (the browser calls release-service directly, which needs
+  CORS and its address in the pages, or the dashboard forwards the call, which ends the Q-16/Q-23 rule that the
+  dashboard calls no other service): open, see needs-decision. The size caps' values and which endpoints they cover
+  (`POST /runs`, `POST /releases`, `POST /events` if kept, queue messages) are proposed in the 3d contract change.
+- **Contract changes and consumers:** all four `contracts/api-*.yml` (security schemes, and the
+  text in each `info.description` that there is no security scheme; 413 on the capped operations); `contracts/errors.yml` (codes
+  and statuses for an unauthenticated or forbidden call, and an explicit precedence among the auth, 413, 404,
+  422 and 409 errors, proposed in the 3d contract change); `contracts/events.yml` (`Actor` description, which says
+  there is no authentication); `contracts/api-release-service.yml` (decision and promote callers, `decided_by`);
+  `contracts/api-dashboard.yml` (the who-calls-whom table and the rule that the dashboard has no write endpoint
+  besides `POST /events`, if forwarding is chosen). Consumers: all four services, the dashboard's `static/`
+  (`frontend-dev`), `scripts/dev/**` (credentials in the environment), `stack-tests/`.
+- **Migration cap:** at most one migration task (for example a users table if people log in).
+- **Freeze point:** from the project owner's approval of the 3d contract changes until the last 3d task is merged.
+- **Gate:** contract changes through the lead, reviewer pass on them, the project owner's approval, before any 3d
+  build task starts.
+- **Exit criteria:** for each protected endpoint a call without credentials gets the agreed error and one with
+  credentials succeeds (tests per service and a stack test); each capped endpoint answers 413 above its cap; the
+  error precedence of `contracts/errors.yml` is covered by a test matrix (`tester`); from the dashboard page a person
+  can approve or reject a release and promote an approved one, and the page shows the result (browser smoke check by
+  `frontend-dev`, `ui: true`).
+- **Areas:** all five: the four service areas, `dashboard` including `static/` (`frontend-dev`), `platform` (shared
+  auth code and its copies, scripts, `stack-tests/`).
+
+#### Sub-wave 3e: full e2e on the real running stack, and a reviewer pass over the whole wave
+
+- **Scope:** `e2e-tester` writes Playwright browser flows in `e2e/` against the real stack started with the dev
+  scripts (real databases, the real queue, login on): run a pipeline, see the build and artifact, request a release,
+  approve it from the dashboard, promote it; plus a failed build and a rejected release. A CI job runs them. Then
+  `reviewer` reviews the whole of wave 3 (every merged 3a-3d change against the contracts as they stand and the
+  decisions above). `docs/DEMO.md` is updated. Whether the e2e job can run in CI (browsers, the database and the
+  queue there) depends on the 3a and 3b answers on Docker or compose: open, see needs-decision. Anything that cannot
+  be run is marked `unverified` with the reason.
+- **Contract changes and consumers:** none planned; contracts stay as at the end of 3d. A defect found by e2e is a
+  Blocking defect through the lead, assigned to the owning area.
+- **Migration cap:** none expected (at most one).
+- **Freeze point:** from the project owner's approval of the 3e plan until the whole-wave review is closed.
+- **Gate:** a reviewer pass confirming the contracts need no change for 3e and the e2e flow list matches them, then
+  the project owner's approval, before the e2e task starts.
+- **Exit criteria:** the e2e flows pass locally and in CI (or are listed as `unverified` with the reason); the
+  whole-wave review has no Blocking item open (two fix rounds at most, then stop and report); `docs/DEMO.md`
+  describes the wave 3 stack; the team stops at demo-ready.
+- **Areas:** `platform` (`e2e/`, `.github/workflows/ci.yml`, `stack-tests/`); defects go to the owning area.
 
 ## Contract file format
 
