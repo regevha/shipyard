@@ -1,0 +1,23 @@
+id: T039
+title: Define the wave 3 areas in docs/team/environment.md
+owner: devops
+branch: T039-wave3-areas
+mode: direct
+ui: false
+wave: 3
+depends_on: []
+migration: false
+acceptance: []
+issue: 205
+read_first:
+  - docs/team/environment.md
+  - docs/team/lead.md
+  - docs/team/SYNC_FILES
+  - .claude/agents/area-owner.md
+files_touched:
+  - docs/team/environment.md
+summary: >
+  Wave 3 prep, step 3 of the scaling plan (project doc shipyard-wave3-scaling-plan, owner decisions of
+  2026-12-11): areas for the area-owner role synced from the core (T038). Adds an Areas section to
+  environment.md only. The PLAN.md sub-wave split, the services/<name>/README.md files and the 3a proposal
+  are separate tasks and not part of this one.
