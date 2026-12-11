@@ -15,22 +15,23 @@ In the stack, from the repo root (starts all four services, waits for each `/ope
 data dir first):
 
 ```bash
-SHIPYARD_SLOT=0 scripts/dev/start-stack.sh
-SHIPYARD_SLOT=0 scripts/dev/stop-stack.sh
+SHIPYARD_SLOT=<your slot> scripts/dev/start-stack.sh
+SHIPYARD_SLOT=<your slot> scripts/dev/stop-stack.sh
 ```
 
-Alone, from the repo root (runs `uv run uvicorn app.main:app --host 127.0.0.1 --port <port>` in
+Alone, from the repo root (runs `uv run --locked uvicorn app.main:app --host 127.0.0.1 --port <port>` in
 `services/dashboard/`):
 
 ```bash
-SHIPYARD_SLOT=0 scripts/dev/start-service.sh dashboard
+SHIPYARD_SLOT=<your slot> scripts/dev/start-service.sh dashboard
 ```
 
-Inside an agent worktree the scripts refuse to run without an explicit `SHIPYARD_SLOT` (slot 0 is the
-lead's). The UI is at `http://127.0.0.1:18003/` (slot N: `18003 + 10 x N`): `GET /` serves
-`static/index.html`, and `app.js` and `style.css` are served under `/static/`. The page fetches only this
-service's own `GET /builds`, `GET /builds?status=failed`, `GET /artifacts` and `GET /releases` and refreshes
-every 5 s.
+Use the slot the lead assigned you. Slot 0 is the lead's: starting the stack in it wipes
+`/tmp/shipyard/slot0`. Inside an agent worktree the scripts refuse to run without an explicit
+`SHIPYARD_SLOT`. The UI is at `http://127.0.0.1:<18003 + 10 x slot>/` (slot 0: `http://127.0.0.1:18003/`):
+`GET /` serves `static/index.html`, and `app.js` and `style.css` are served under `/static/`. The page
+fetches only this service's own `GET /builds?limit=200`, `GET /builds?status=failed&limit=200`,
+`GET /artifacts?limit=200` and `GET /releases?limit=200` (`static/app.js`) and refreshes every 5 s.
 
 Environment: `DASHBOARD_DATABASE_URL` (default `sqlite:///$SHIPYARD_DATA_DIR/dashboard.db`),
 `SHIPYARD_DATA_DIR` (default `/tmp/shipyard/slot<SHIPYARD_SLOT>`), `SHIPYARD_SLOT` (default `0`). Logs and

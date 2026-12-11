@@ -14,15 +14,15 @@ Alone, from the repo root (foreground; runs `uv run --locked uvicorn app.main:ap
 --port <port>` in this folder):
 
 ```bash
-SHIPYARD_SLOT=0 scripts/dev/start-service.sh release-service
+SHIPYARD_SLOT=<your slot> scripts/dev/start-service.sh release-service
 ```
 
 In the stack (all four services, logs and pid files in `/tmp/shipyard/slot<N>/`; start wipes that
 folder first):
 
 ```bash
-SHIPYARD_SLOT=0 scripts/dev/start-stack.sh
-SHIPYARD_SLOT=0 scripts/dev/stop-stack.sh
+SHIPYARD_SLOT=<your slot> scripts/dev/start-stack.sh
+SHIPYARD_SLOT=<your slot> scripts/dev/stop-stack.sh
 ```
 
 Environment variables it reads (`app/core/config.py`): `SHIPYARD_SLOT` (default 0),

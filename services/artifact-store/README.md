@@ -9,23 +9,25 @@ routes in `app/routers/artifacts.py`, storage in `app/repos/`, event sender in `
 ## Run
 
 Needs `uv`. Ports come from the slot: port = 18000 + 10 x `SHIPYARD_SLOT` + 1, so slot 0 is
-`http://127.0.0.1:18001` (`scripts/dev/ports.sh` computes it). Inside an agent worktree the scripts refuse to
-run without an explicit `SHIPYARD_SLOT`; slot 0 is the lead's.
+`http://127.0.0.1:18001` and slot 1 is `http://127.0.0.1:18011` (`scripts/dev/ports.sh` computes it). Inside an
+agent worktree the scripts refuse to run without an explicit `SHIPYARD_SLOT`. Slot 0 is the lead's, so an
+agent uses the slot the lead assigned it, never 0: `start-stack.sh` wipes `/tmp/shipyard/slot<N>`.
 
 Alone, in the foreground, from the repo root:
 
 ```bash
-SHIPYARD_SLOT=0 scripts/dev/start-service.sh artifact-store
+SHIPYARD_SLOT=<your slot> scripts/dev/start-service.sh artifact-store
 ```
 
-This runs `uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 18001` from `services/artifact-store/`.
+This runs `uv run --locked uvicorn app.main:app --host 127.0.0.1 --port <18001 + 10 x slot>` from
+`services/artifact-store/`.
 Without the dashboard running, uploads still work; their events are dropped (see Known limits).
 
 In the stack (all four services, background processes), from the repo root:
 
 ```bash
-SHIPYARD_SLOT=0 scripts/dev/start-stack.sh
-SHIPYARD_SLOT=0 scripts/dev/stop-stack.sh
+SHIPYARD_SLOT=<your slot> scripts/dev/start-stack.sh
+SHIPYARD_SLOT=<your slot> scripts/dev/stop-stack.sh
 ```
 
 `start-stack.sh` first stops a stack already running in the slot, then wipes the slot's data dir, so every
@@ -33,7 +35,7 @@ start begins with no artifacts. Logs and pid files are in the data dir.
 
 Environment variables read by the service (`app/core/config.py`):
 
-| Variable | Default (slot 0) |
+| Variable | Default (worked example: slot 0) |
 | --- | --- |
 | `SHIPYARD_SLOT` | `0` |
 | `SHIPYARD_DATA_DIR` | `/tmp/shipyard/slot<SHIPYARD_SLOT>` |

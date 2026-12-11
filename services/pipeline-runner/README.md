@@ -18,15 +18,15 @@ The whole stack (all four services, plain uvicorn processes, logs and pids in `/
 every start wipes that slot's data):
 
 ```bash
-SHIPYARD_SLOT=0 scripts/dev/start-stack.sh
-SHIPYARD_SLOT=0 scripts/dev/stop-stack.sh
+SHIPYARD_SLOT=<your slot> scripts/dev/start-stack.sh
+SHIPYARD_SLOT=<your slot> scripts/dev/stop-stack.sh
 ```
 
 This service alone, in the foreground (runs `uv run --locked uvicorn app.main:app --host 127.0.0.1
 --port 18000` from `services/pipeline-runner/`):
 
 ```bash
-SHIPYARD_SLOT=0 scripts/dev/start-service.sh pipeline-runner
+SHIPYARD_SLOT=<your slot> scripts/dev/start-service.sh pipeline-runner
 ```
 
 Alone, the other services are not there: a run whose steps all pass then fails with
@@ -119,7 +119,7 @@ From [`docs/DEMO.md`](../../docs/DEMO.md) "Known limitations" and open issues:
 - No request size cap on `POST /runs`: a 3000-step definition is accepted
   ([#163](https://github.com/regevha/shipyard/issues/163), [#167](https://github.com/regevha/shipyard/issues/167));
   wave 3.
-- `GET /runs/{build_id}` accepts non-canonical UUID forms (uppercase, no hyphens, `urn:uuid:`) and answers
-  404 instead of 422 ([#167](https://github.com/regevha/shipyard/issues/167)).
+- `GET /runs/{build_id}` accepts non-canonical UUID forms (uppercase, no hyphens, `urn:uuid:`); an unknown
+  one answers 404, not 422 ([#167](https://github.com/regevha/shipyard/issues/167)).
 - No cancel and no re-run of a run (Q-20).
 - SQLite only, data wiped by every `start-stack.sh`; no migrations until the database decision.
