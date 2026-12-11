@@ -105,12 +105,13 @@ upload move off the request-handler thread pool (the project owner, 2026-11-27, 
 delay other requests to the runner under load). Not in wave 3: the React dashboard (a later wave). This section
 lists no task specs; each sub-wave's tasks are written only after its gate below.
 
-Rules for all of wave 3. The order, area owners as subagents of the one lead, the cap of 3, a contract freeze, a
-reviewer pass on contracts and the project owner's approval per sub-wave, one migration task per sub-wave and the
-two-fix-round rule are the project owner's decisions of 2026-12-11; the step order inside the gate and the
-Questions rule are the architect's reading (T040), not the owner's words:
-- **Order:** 3a, 3b, 3c, 3d, 3e. A sub-wave starts only when every task of the previous one is merged and its exit
-  criteria were run (or listed as `unverified` with the reason).
+Rules for all of wave 3. Sources: the project owner's decisions of 2026-12-11 are the order 3a-3e, area owners as
+subagents of the one lead, the cap of 3 build agents, and per sub-wave a contract freeze, a reviewer pass on
+contracts and the project owner's approval before build tasks, plus the two-fix-round rule. The one-migration
+rule is the lead's adaptation (T040 spec) of `docs/team/lead.md` (`at most one migration task per wave`): each
+sub-wave counts as a wave. Marked as the architect's reading (T040) below: what is not the owner's words.
+- **Order:** 3a, 3b, 3c, 3d, 3e (owner). A sub-wave starts only when every task of the previous one is merged and
+  its exit criteria were run, or listed as `unverified` with the reason (architect's reading, T040).
 - **Areas:** the work is carried by the areas of `docs/team/environment.md` § "Areas (wave 3, T039)":
   `pipeline-runner`, `artifact-store`, `release-service`, `dashboard` and `platform`. Area owners run as subagents
   of the one lead session; the lead keeps the only lead lock, the contracts, the merge order and the gates. A task
@@ -118,21 +119,24 @@ Questions rule are the architect's reading (T040), not the owner's words:
   for areas").
 - **Cap:** at most 3 build agents at once for all of wave 3 (area owners do not count). Tasks that run at the same
   time have disjoint `files_touched`.
-- **Migrations:** at most one migration task (`migration: true`) per sub-wave.
-- **Gate before any build task of a sub-wave, in this order:** (1) `architect` proposes the sub-wave's contract
-  changes (the files under `contracts/` and what each consumer must change) and its task list; (2) the contract
-  changes are made through the lead in one contract task; (3) `reviewer` passes the contract changes (a sub-wave
-  with no contract change still gets a reviewer pass that confirms none is needed); (4) the project owner approves
-  the sub-wave on its issue. Only then do area owners (or `architect`, for cross-area tasks) write the task specs
-  and build tasks start.
-- **Freeze:** each sub-wave has its own freeze. `contracts/**` is frozen from the project owner's approval in step
-  (4) until the sub-wave's last task is merged, except for a Blocking defect through the lead. Between sub-waves
-  only the next sub-wave's contract task changes `contracts/**`.
+- **Migrations:** at most one migration task (`migration: true`) per sub-wave (the lead's adaptation of the lead.md
+  rule, see above; not an owner decision).
+- **Gate before any build task of a sub-wave** (the owner decided its parts; the step order is the architect's
+  reading, T040): (1) `architect` proposes the sub-wave's contract changes (the files under `contracts/` and what
+  each consumer must change) and its task list; (2) the contract changes are written as one contract PR through the
+  lead and are not merged yet; (3) `reviewer` passes that PR (a sub-wave with no contract change still gets a
+  reviewer pass that confirms none is needed); (4) the project owner approves the sub-wave on its issue; (5) only
+  then is the contract PR merged, so `contracts/**` on main never changes before approval. After that, area owners
+  (or `architect`, for cross-area tasks) write the task specs and build tasks start.
+- **Freeze:** each sub-wave has its own freeze (owner). `contracts/**` is frozen from the project owner's approval in
+  step (4) and the merge in step (5) until the sub-wave's last task is merged, except for a Blocking defect through
+  the lead. Between sub-waves only the next sub-wave's contract PR changes `contracts/**` (architect's reading, T040).
 - **Fix rounds:** the two-fix-round rule of `docs/team/shipyard-overrides.md` stays for every review, contract
   reviews included: after two fix rounds with Blocking items open, the lead stops that task and reports to the
   project owner.
-- **Questions:** anything that needs the project owner's answer is marked `open, see needs-decision` below; the
-  lead files it as a `needs-decision` issue and the sub-wave's gate does not pass while one of its items is open.
+- **Questions** (architect's reading, T040): anything that needs the project owner's answer is marked
+  `open, see needs-decision` below; the lead files it as a `needs-decision` issue and the sub-wave's gate does not
+  pass while one of its items is open.
 
 #### Sub-wave 3a: persistence (each service its own database and migrations)
 
@@ -140,18 +144,24 @@ Questions rule are the architect's reading (T040), not the owner's words:
   by the lead") with versioned, reversible migrations in `services/<s>/db/`, replacing SQLite and the startup
   `metadata.create_all`. Data survives a service restart. Data access stays behind `app/repos/` (Q-03 user decision,
   #25), so the swap is a URL, a driver and fixes inside `app/repos/`. The migration-heads check
-  (`scripts/ci/check_alembic_heads.py`) applies again. `scripts/dev/start-stack.sh` no longer wipes data that a
+  (`scripts/ci/check_alembic_heads.py`) applies again, but only to folders it finds: it counts heads per folder
+  named `versions` whose path contains a `migrations` or `alembic` folder (for example
+  `services/<s>/db/migrations/versions/`), so the 3a proposal must fix the `db/` path for the check to apply.
+  `scripts/dev/start-stack.sh` no longer wipes data that a
   migration now owns (how the slot is reset for tests is part of the 3a proposal). Which database replaces SQLite,
   and its migration tool (Alembic is only the working assumption in environment.md): open, see needs-decision.
-  Whether a database server may run in Docker or compose locally and in CI (environment.md allows them only if the user wants
-  them): open, see needs-decision. The 3a proposal itself is a separate task (issue 210).
+  Whether a database server may run in Docker or compose locally and in CI (environment.md allows them only if
+  the user wants them): open, see needs-decision. The 3a proposal itself is a separate task (issue 210).
 - **Contract changes and consumers:** none expected under `contracts/**`; storage is internal to each service, and
   `services/<s>/DATA_MODEL.md` is documentation, not a contract. The 3a reviewer pass confirms that no contract text
   depends on SQLite or on data being lost at restart. Consumers touched: none through contracts; internally all four
   services' `app/repos/`, plus `scripts/dev/**`, `.github/workflows/ci.yml` and `stack-tests/` (`platform`).
-- **Migration cap:** all four services need their first migration in 3a, but a sub-wave allows one migration task.
-  Whether that is one cross-area migration task covering the four `services/<s>/db/` folders (spec by `architect`),
-  or 3a is run in steps with one migration task each: open, see needs-decision.
+- **Migration cap:** all four services need their first migration in 3a, but under the lead's one-migration rule
+  per sub-wave (see the rules above; not an owner decision) a sub-wave allows one migration task. Whether that is
+  one cross-area migration task covering the four `services/<s>/db/` folders (spec by `architect`), or 3a is run in
+  steps with one migration task each: open, see needs-decision (#218). Context: the lead.md rule exists so there is
+  only one Alembic head; with one versions folder per service, four first migrations in four folders cannot make
+  two heads in one folder.
 - **Freeze point:** from the project owner's approval of the 3a proposal (issue 210) until the last 3a task is
   merged.
 - **Gate:** the 3a proposal, a reviewer pass confirming the contracts need no change (or reviewing the change if
@@ -176,8 +186,10 @@ Questions rule are the architect's reading (T040), not the owner's words:
   delivery semantics) is still an assumed default pending the user (at-least-once with `event_id` dedupe, ordering
   by `occurred_at`); confirming it for the queue: open, see needs-decision. Whether `POST /events` stays as an HTTP
   intake next to the queue or is removed (a contract break): open, see needs-decision.
-- **Contract changes and consumers:** `contracts/events.yml` top-level `description` and the `event_id` and
-  `occurred_at` descriptions (they say the events are POSTed to the dashboard; the payload schemas do not change);
+- **Contract changes and consumers:** `contracts/events.yml` descriptions tied to HTTP
+  delivery: the top-level `description` says the events are POSTed to the dashboard's `POST /events`, and the
+  `event_id` description says the dashboard still answers 202 for a repeated id (the
+  `occurred_at` description has no transport text; the payload schemas do not change);
   `contracts/api-dashboard.yml` `info.description` (the who-calls-whom table rows for the five events, and § "Event
   delivery") and `POST /events` if it is kept or removed; the `info.description` of
   `contracts/api-pipeline-runner.yml`, `contracts/api-artifact-store.yml` and `contracts/api-release-service.yml`
@@ -203,13 +215,13 @@ Questions rule are the architect's reading (T040), not the owner's words:
 - **Scope:** queue consumers retry with bounded backoff, are idempotent (a redelivered message changes nothing),
   and a message that keeps failing ends somewhere visible without blocking the others (limits and where it ends are
   proposed in the 3c contract change and approved at the gate). The runner's fake upload to artifact-store gets
-  retries (#120 ruled out retries for wave 2 only; Q-37 left retries and cleanup to wave 3). How a failed build's stored
-  artifact is cleaned up or prevented, among the Q-37 options (b) a delete endpoint or contract change, (c) the
+  retries (#120 ruled out retries for wave 2 only; Q-37 left retries and cleanup to wave 3). How a failed build's
+  stored artifact is cleaned up or prevented, among the Q-37 options (b) a delete endpoint or contract change, (c) the
   dashboard hides artifacts of failed builds, or an upload made idempotent per `build_id`: open, see needs-decision.
 - **Contract changes and consumers:** `contracts/api-pipeline-runner.yml` (the upload paragraph: one attempt, no
   retry, and the timeout-after-save consequence); `contracts/api-dashboard.yml` (the
   pipeline-runner to artifact-store row of the who-calls-whom table; the artifact views if failed builds' artifacts
-  are hidden); `contracts/events.yml` (`FailureReason` and `BuildFinishedData` descriptions that say no retries);
+  are hidden); `contracts/events.yml` (the `FailureReason` description, which quotes #120's `No retries in wave 2.`);
   `contracts/api-artifact-store.yml` (`POST /artifacts/{name}` if a repeated upload for one `build_id` gets a defined
   answer, or a delete endpoint is added); `contracts/errors.yml` if a new error code is needed. Consumers:
   pipeline-runner (caller), artifact-store, the dashboard (consumer and artifact views, and `static/` if what it shows
@@ -237,8 +249,8 @@ Questions rule are the architect's reading (T040), not the owner's words:
   CORS and its address in the pages, or the dashboard forwards the call, which ends the Q-16/Q-23 rule that the
   dashboard calls no other service): open, see needs-decision. The size caps' values and which endpoints they cover
   (`POST /runs`, `POST /releases`, `POST /events` if kept, queue messages) are proposed in the 3d contract change.
-- **Contract changes and consumers:** all four `contracts/api-*.yml` (security schemes, and the
-  text in each `info.description` that there is no security scheme; 413 on the capped operations); `contracts/errors.yml` (codes
+- **Contract changes and consumers:** all four `contracts/api-*.yml` (security schemes, and the text in each
+  `info.description` that there is no security scheme; 413 on the capped operations); `contracts/errors.yml` (codes
   and statuses for an unauthenticated or forbidden call, and an explicit precedence among the auth, 413, 404,
   422 and 409 errors, proposed in the 3d contract change); `contracts/events.yml` (`Actor` description, which says
   there is no authentication); `contracts/api-release-service.yml` (decision and promote callers, `decided_by`);
@@ -261,7 +273,8 @@ Questions rule are the architect's reading (T040), not the owner's words:
 
 - **Scope:** `e2e-tester` writes Playwright browser flows in `e2e/` against the real stack started with the dev
   scripts (real databases, the real queue, login on): run a pipeline, see the build and artifact, request a release,
-  approve it from the dashboard, promote it; plus a failed build and a rejected release. A CI job runs them. Then
+  approve it from the dashboard, promote it; plus a failed build and a rejected release. A CI job runs them only if
+  needs-decision #226 (e2e in CI) allows it; otherwise they run locally and the CI part is `unverified`. Then
   `reviewer` reviews the whole of wave 3 (every merged 3a-3d change against the contracts as they stand and the
   decisions above). `docs/DEMO.md` is updated. Whether the e2e job can run in CI (browsers, the database and the
   queue there) depends on the 3a and 3b answers on Docker or compose: open, see needs-decision. Anything that cannot
