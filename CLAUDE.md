@@ -31,6 +31,7 @@ This file is the short core that every agent loads. Longer rules live in `docs/t
 - `ux-reviewer`: design brief and UX review; read-only on code (`docs/DESIGN.md`)
 - `reviewer`: read-only review of every change before it counts as done
 - `project-manager`: status, wave reports, follow-up tasks; never approves (`docs/STATUS.md`)
+- `area-owner`: only when a project defines areas (`docs/team/lead.md`, "Areas"): one area's task specs, build-agent assignments, first-line PR review and README; a subagent of the lead, never pushes
 - `chore`: small mechanical changes the lead spells out exactly (renames, doc and status updates, config tweaks); never logic, schema or contracts
 
 ## Rules for every agent
@@ -40,6 +41,7 @@ This file is the short core that every agent loads. Longer rules live in `docs/t
 - Schema changes are only versioned, reversible migrations. Destructive changes need explicit user approval. Never run migrations against anything but a local/dev database.
 - Never weaken or skip a CI check to get green; ask instead. Never report a pass you did not observe.
 - Coverage is an owned gate. Coverage runs: backend `uv run pytest --cov=app --cov=db --cov-report=term-missing` (from `server/`), frontend `npm run test:coverage` (in `web/`). Thresholds are set by the lead, live in config (`pyproject.toml`, `vite.config`), never in CI flags, only ever go up, and are never lowered to get green; ask the user instead.
+- Every task ends with a hand-off note (what changed, what is unverified and why, open requests as issue links, what the next agent needs to know) in the report; the lead puts it in the PR description (`.github/pull_request_template.md`). CI fails a task PR without it.
 - Agents commit locally in their own worktree and never push; the lead pushes and opens the PR.
 - The team stops at demo-ready and does not start follow-ups on its own (details in `docs/team/lead.md`).
 
@@ -54,6 +56,7 @@ Interface provided: <endpoints, functions, tables, or none>
 Blockers: <none or list>
 Requests: <one line per request, prefixed with the agent that should act: e.g. db-engineer: add index on jobs.owner>
 Open questions: <none or list>
+Hand-off: <what changed | unverified and why | open requests as issue links | what the next agent needs>
 Evidence: <head commit (`git rev-parse --short HEAD`) and the commands you ran with what you observed>
 ```
 
