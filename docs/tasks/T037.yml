@@ -1,0 +1,23 @@
+id: T037
+title: Hand-off check and area-owner role from the core, rollout step 1 (SYNC_FILES lines)
+owner: devops
+branch: T037-handoff-sync-step1
+mode: direct
+ui: false
+wave: 3
+depends_on: []
+migration: false
+acceptance: []
+issue: 201
+read_first:
+  - docs/team/SYNC_FILES
+  - docs/team/lead.md
+files_touched:
+  - docs/team/SYNC_FILES
+summary: >
+  The core (regevha/agents-team-v1, PR #170, task T215, main at 9faf8e4) added the hand-off note check
+  (scripts/ci/check_handoff.py, .github/workflows/pr-handoff.yml), the area-owner agent, a new PR template and
+  wave metrics. Rollout order in a target repo: sync-scope reads SYNC_FILES from the base branch, so a normal
+  task PR first adds the two lines for the check and the workflow; then T038 is the team-sync PR with the files,
+  .claude/agents/area-owner.md, the PR template, CLAUDE.md, lead.md and the rest of the synced files that are
+  behind the core.
