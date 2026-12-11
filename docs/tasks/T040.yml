@@ -1,0 +1,43 @@
+id: T040
+title: "Wave 3 plan: split wave 3 into sub-waves 3a-3e in docs/PLAN.md"
+owner: architect
+branch: T040-wave3-subwaves
+mode: team
+ui: false
+wave: 3
+depends_on: [T039]
+migration: false
+issue: 208
+read_first:
+  - docs/PLAN.md#waves
+  - docs/OPEN_QUESTIONS.md#q-43
+  - docs/OPEN_QUESTIONS.md#q-27
+  - docs/OPEN_QUESTIONS.md#q-09
+  - docs/OPEN_QUESTIONS.md#q-32
+  - docs/OPEN_QUESTIONS.md#q-03
+  - docs/team/environment.md#areas-wave-3-t039
+  - docs/team/shipyard-overrides.md
+files_touched:
+  - docs/PLAN.md
+acceptance:
+  - |-
+    for h in "3a" "3b" "3c" "3d" "3e"; do grep -q "^#### Sub-wave $h" docs/PLAN.md || { echo "missing $h"; exit 1; }; done  # exits 0: one heading per sub-wave, in this order
+  - |-
+    python3 scripts/ci/check_contracts.py && python3 scripts/ci/check_contracts.py --self-test  # both exit 0 (PLAN.md edits do not break the repo's spec and question checks)
+  - >-
+    Each sub-wave section states: its scope, the contract changes it needs and which consumers they touch,
+    its freeze point, the reviewer pass on contracts and the project owner's approval before build tasks,
+    and its exit criteria. The order is 3a persistence (each service its own database and migrations),
+    3b event queue (replacing the HTTP event calls behind the existing contracts), 3c retries and idempotency
+    on queue consumers (including the upload retries and cleanup left open by #120 and Q-37), 3d auth between
+    services plus dashboard decide and promote buttons (revisits Q-32; login scope per Q-09 and Q-43), 3e full
+    e2e on the real running stack and a reviewer pass over the whole wave.
+  - >-
+    The plan keeps the cap of 3 build agents for all of wave 3, one migration task per sub-wave at most, the
+    two-fix-round rule of docs/team/shipyard-overrides.md, and names the areas of docs/team/environment.md.
+    It lists no Tnn task specs and starts no build work (the 3a proposal is a separate task, issue 210).
+summary: >
+  Wave 3 prep, step 2 of the scaling plan (owner decisions of 2026-12-11: sub-wave order 3a-3e, area owners as
+  subagents of the one lead, cap of 3). Edits docs/PLAN.md only: the wave 3 outline becomes five sub-waves with
+  their own contract freeze, contract review and approval. Contracts under contracts/** and the Open Questions
+  are not changed; a question that needs the owner's answer is raised as a needs-decision issue, not assumed.
