@@ -7,10 +7,15 @@ This file is the short core that every agent loads. Longer rules live in `docs/t
 | `docs/team/lead.md` | The lead, at the start of every session (workflow, waves, collision avoidance, communication, how to write prompts) |
 | `docs/team/environment.md` | Agents that run code: build agents, testers, reviewer, devops, ux-reviewer (stack, commands, ports, databases) |
 | `docs/team/lessons.md` | Only the roles named in each lesson (lessons from the dry runs) |
+| `docs/team/project-rules.md` | Every agent, if the file exists (imported below): the repo's own rules (privacy, paths, stub modes, user decisions); optional, one per repo, never synced |
+
+@docs/team/project-rules.md
+
+If that file exists and its content is not already in your context (an agent started without the import), read it first. Where it conflicts with this file or `docs/team/lead.md`, the project rules win; each rule there names the user decision behind it. A repo's own rules go there, never into this file, so this file stays identical in every repo.
 
 **If you are the lead (the main session, not a subagent):** read `docs/team/lead.md` now. You do not write app code yourself; you delegate to subagents and keep the shared plan current. The one exception is a small change that passes the "Team or direct" gate in `docs/team/lead.md`.
 
-**If you are a subagent:** read only the files your task prompt lists, plus the files your own agent definition names. Do not open the whole `docs/PLAN.md` or other agents' hand-offs unless the prompt lists them; if you need more context, say so under `Requests:` instead of exploring.
+**If you are a subagent:** read only the files your task prompt lists, plus the files your own agent definition names and `docs/team/project-rules.md` if it exists. Do not open the whole `docs/PLAN.md` or other agents' hand-offs unless the prompt lists them; if you need more context, say so under `Requests:` instead of exploring.
 
 ## Lead lock (sessions, not agents)
 - One lead session per repo. Hooks (`.claude/settings.json`, `scripts/team/lead_lock.py`; details in `docs/team/lead.md`) block pushing and PR creation or merging without the lock; the rule against editing without it is on you. The session-start hook says who holds the lock.
